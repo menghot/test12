@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>流程图绘制工具 - 双击编辑文字 | 图片保存 | 离线可用</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, 'Microsoft YaHei', sans-serif;
+            background: #eef2f7;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .toolbar {
+            background: white;
+            padding: 8px 24px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 20;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .info-area {
+            font-size: 13px;
+            color: #2c3e66;
+            background: #eef2ff;
+            padding: 5px 14px;
+            border-radius: 40px;
+        }
+        .btn-group {
+            display: flex;
+            gap: 12px;
+        }
+        .mode-btn {
+            background: #e9ecef;
+            color: #2c3e50;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+        .mode-btn.active {
+            background: #2c7da0;
+            color: white;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+        .mode-btn:hover {
+            background: #dee2e6;
+        }
+        .mode-btn.active:hover {
+            background: #1f5e7a;
+        }
+        .save-btn {
+            background: #2c7da0;
+            color: white;
+            border: none;
+            padding: 8px 28px;
+            border-radius: 40px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .save-btn:hover { background: #1f5e7a; }
+        .clear-canvas-btn {
+            background: #e9ecef;
+            color: #2c3e50;
+            border: none;
+            padding: 8px 24px;
+            border-radius: 40px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .clear-canvas-btn:hover { background: #dee2e6; }
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            padding: 16px;
+            gap: 18px;
+        }
+
+        .graph-library {
+            width: 190px;
+            background: white;
+            border-radius: 28px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+            padding: 18px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            overflow-y: auto;
+        }
+        .library-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #1e3a4d;
+            text-align: center;
+            border-bottom: 2px solid #cbd5e6;
+            padding-bottom: 8px;
+        }
+        .drag-item {
+            background: #f9fbfe;
+            border: 2px solid #cfdfed;
+            border-radius: 20px;
+            padding: 12px 6px;
+            text-align: center;
+            cursor: grab;
+            transition: all 0.2s;
+        }
+        .drag-item:active { cursor: grabbing; }
+        .drag-item:hover {
+            background: #eef3fc;
+            border-color: #3b82f6;
+            transform: translateY(-2px);
+        }
+        .drag-icon {
+            font-size: 34px;
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 56px;
+        }
+        .drag-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: #1f3a4b;
+        }
+        .drag-preview-startend {
+            display: inline-block;
+            width: 70px;
+            height: 36px;
+            background: #e0f2fe;
+            border-radius: 40px;
+            border: 1px solid #0369a1;
+        }
+        .drag-preview-process {
+            display: inline-block;
+            width: 70px;
+            height: 36px;
+            background: #fff1e6;
+            border-radius: 8px;
+            border: 1px solid #ea580c;
+        }
+        .drag-preview-inputoutput {
+            display: inline-block;
+            width: 70px;
+            height: 36px;
+            background: #eef2ff;
+            transform: skewX(-10deg);
+            border: 1px solid #3b82f6;
+        }
+        .drag-preview-decision {
+            display: inline-block;
+            width: 50px;
+            height: 50px;
+            background: #fce7f3;
+            transform: rotate(45deg);
+            border: 1px solid #be185d;
+        }
+        .drag-preview-pen {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .pen-icon {
+            font-size: 28px;
+        }
+        .pen-arrow-sample {
+            width: 0;
+            height: 0;
+            border-top: 6px solid transparent;
+            border-bottom: 6px solid transparent;
+            border-left: 10px solid #2c3e66;
+        }
+
+        .draw-area {
+            flex: 1;
+            background: #fefefe;
+            border-radius: 28px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: auto;
+            background-image: 
+                linear-gradient(to right, #e2e8f0 1px, transparent 1px),
+                linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
+            background-size: 28px 28px;
+        }
+        #drawing-canvas {
+            position: relative;
+            min-width: 1800px;
+            min-height: 1200px;
+            width: 100%;
+            height: 100%;
+            background-color: #ffffff;
+        }
+        
+        .flow-node {
+            position: absolute;
+            cursor: move;
+            background-color: #fff7ed;
+            border: 2px solid #334155;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 13px;
+            font-weight: 500;
+            color: #0f172a;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+            z-index: 10;
+            word-break: break-word;
+            padding: 6px 10px;
+            box-sizing: border-box;
+        }
+        .flow-node.selected {
+            border: 3px solid #2563eb;
+            box-shadow: 0 0 0 2px rgba(37,99,235,0.3);
+            z-index: 100;
+        }
+        .node-start-end {
+            border-radius: 60px;
+            background: #e0f2fe;
+            border-color: #0369a1;
+        }
+        .node-process {
+            border-radius: 12px;
+            background: #fff1e6;
+            border-color: #ea580c;
+        }
+        .node-input-output {
+            transform: skewX(-12deg);
+            border-radius: 4px;
+            background: #eef2ff;
+            border-color: #3b82f6;
+        }
+        .node-input-output .node-text {
+            transform: skewX(12deg);
+            display: inline-block;
+        }
+        .node-decision {
+            transform: rotate(45deg);
+            background: #fce7f3;
+            border-color: #be185d;
+        }
+        .node-decision .node-text {
+            transform: rotate(-45deg);
+            display: inline-block;
+        }
+        
+        .pen-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 20;
+        }
+        .pen-canvas.active {
+            pointer-events: auto;
+        }
+
+        .node-text {
+            pointer-events: auto;
+        }
+        .draw-area::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+        .draw-area::-webkit-scrollbar-track {
+            background: #eef2f5;
+            border-radius: 10px;
+        }
+        .draw-area::-webkit-scrollbar-thumb {
+            background: #b9cadb;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="toolbar">
+    <div class="info-area">✏️ 在“选择模式”下双击图形即可修改文字 | 拖拽移动 | Delete删除 | 画笔/橡皮擦自由绘制箭头线 | 保存图片完全离线</div>
+    <div class="btn-group">
+        <button class="mode-btn" id="selectModeBtn">👉 选择模式</button>
+        <button class="mode-btn" id="penModeBtn">✏️ 画笔工具</button>
+        <button class="mode-btn" id="eraserModeBtn">🧽 橡皮擦</button>
+        <button class="clear-canvas-btn" id="clearLinesBtn">🗑 清空所有画笔线条</button>
+        <button class="clear-canvas-btn" id="clearCanvasBtn">🗑 清空全部图形</button>
+        <button class="save-btn" id="saveImageBtn">📸 保存为图片 (PNG)</button>
+    </div>
+</div>
+
+<div class="main-container">
+    <div class="graph-library">
+        <div class="library-title">📐 图形库</div>
+        <div class="drag-item" draggable="true" data-shape="startEnd">
+            <div class="drag-icon"><div class="drag-preview-startend"></div></div>
+            <div class="drag-label">起止框</div>
+        </div>
+        <div class="drag-item" draggable="true" data-shape="process">
+            <div class="drag-icon"><div class="drag-preview-process"></div></div>
+            <div class="drag-label">处理框</div>
+        </div>
+        <div class="drag-item" draggable="true" data-shape="inputOutput">
+            <div class="drag-icon"><div class="drag-preview-inputoutput"></div></div>
+            <div class="drag-label">输入输出框</div>
+        </div>
+        <div class="drag-item" draggable="true" data-shape="decision">
+            <div class="drag-icon"><div class="drag-preview-decision"></div></div>
+            <div class="drag-label">判断框</div>
+        </div>
+        <div class="drag-item" id="penToolTrigger" style="cursor: pointer;">
+            <div class="drag-icon"><div class="drag-preview-pen"><span class="pen-icon">✏️</span><div class="pen-arrow-sample"></div></div></div>
+            <div class="drag-label">画笔工具</div>
+        </div>
+    </div>
+
+    <div class="draw-area" id="drawArea">
+        <div id="drawing-canvas" style="position: relative; width: 100%; height: 100%; min-width: 1500px; min-height: 1000px;">
+            <canvas id="penCanvas" class="pen-canvas" width="1500" height="1000" style="width: 100%; height: 100%;"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ---------- 数据模型 ----------
+        let nodes = [];          // 普通图形 { id, type, left, top, width, height, text }
+        let lines = [];          // 画笔线条 { x1, y1, x2, y2 }
+        let nextId = 100;
+        let selectedId = null;
+        let currentMode = 'select';   // 'select', 'pen', 'eraser'
+        
+        // DOM 元素
+        const canvasContainer = document.getElementById('drawing-canvas');
+        const drawArea = document.getElementById('drawArea');
+        const penCanvas = document.getElementById('penCanvas');
+        const ctx = penCanvas.getContext('2d');
+        
+        // 画笔绘制临时变量
+        let isDrawing = false;
+        let startPoint = null;
+        
+        // ---------- Canvas 尺寸自适应 ----------
+        function resizeCanvas() {
+            const w = canvasContainer.clientWidth;
+            const h = canvasContainer.clientHeight;
+            penCanvas.width = w;
+            penCanvas.height = h;
+            penCanvas.style.width = w + 'px';
+            penCanvas.style.height = h + 'px';
+            redrawAllLines();
+        }
+        
+        // ---------- 线条绘制（实线 + 终点箭头）----------
+        function drawArrowLine(ctx, fromX, fromY, toX, toY) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(fromX, fromY);
+            ctx.lineTo(toX, toY);
+            ctx.strokeStyle = '#2c3e66';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // 绘制箭头（终点）
+            const angle = Math.atan2(toY - fromY, toX - fromX);
+            const arrowX = toX;
+            const arrowY = toY;
+            const barbLen = 10;
+            const barbAngle = Math.PI / 6;
+            const angle1 = angle + Math.PI - barbAngle;
+            const angle2 = angle - Math.PI + barbAngle;
+            const p1 = { x: arrowX + barbLen * Math.cos(angle1), y: arrowY + barbLen * Math.sin(angle1) };
+            const p2 = { x: arrowX + barbLen * Math.cos(angle2), y: arrowY + barbLen * Math.sin(angle2) };
+            ctx.beginPath();
+            ctx.moveTo(arrowX, arrowY);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.fillStyle = '#2c3e66';
+            ctx.fill();
+            ctx.restore();
+        }
+        
+        function redrawAllLines() {
+            if (!ctx) return;
+            ctx.clearRect(0, 0, penCanvas.width, penCanvas.height);
+            for (const line of lines) {
+                drawArrowLine(ctx, line.x1, line.y1, line.x2, line.y2);
+            }
+        }
+        
+        function addLine(x1, y1, x2, y2) {
+            lines.push({ x1, y1, x2, y2 });
+            redrawAllLines();
+        }
+        
+        function eraseLineAt(clickX, clickY) {
+            let minDist = 15;
+            let index = -1;
+            for (let i = 0; i < lines.length; i++) {
+                const l = lines[i];
+                const dist = pointToSegmentDistance(clickX, clickY, l.x1, l.y1, l.x2, l.y2);
+                if (dist < minDist) {
+                    minDist = dist;
+                    index = i;
+                }
+            }
+            if (index !== -1) {
+                lines.splice(index, 1);
+                redrawAllLines();
+                return true;
+            }
+            return false;
+        }
+        
+        function pointToSegmentDistance(px, py, x1, y1, x2, y2) {
+            const ax = x2 - x1;
+            const ay = y2 - y1;
+            const len2 = ax * ax + ay * ay;
+            if (len2 === 0) return Math.hypot(px - x1, py - y1);
+            let t = ((px - x1) * ax + (py - y1) * ay) / len2;
+            t = Math.max(0, Math.min(1, t));
+            const projX = x1 + t * ax;
+            const projY = y1 + t * ay;
+            return Math.hypot(px - projX, py - projY);
+        }
+        
+        function clearAllLines() {
+            if (confirm('确定要删除所有画笔线条吗？')) {
+                lines = [];
+                redrawAllLines();
+            }
+        }
+        
+        // ---------- 画笔交互 ----------
+        function getCanvasCoords(e) {
+            const rect = canvasContainer.getBoundingClientRect();
+            const scrollLeft = drawArea.scrollLeft;
+            const scrollTop = drawArea.scrollTop;
+            let clientX, clientY;
+            if (e.touches) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+            let x = clientX - rect.left + scrollLeft;
+            let y = clientY - rect.top + scrollTop;
+            x = Math.max(0, Math.min(x, canvasContainer.scrollWidth));
+            y = Math.max(0, Math.min(y, canvasContainer.scrollHeight));
+            return { x, y };
+        }
+        
+        function startDraw(e) {
+            if (currentMode !== 'pen') return;
+            e.preventDefault();
+            startPoint = getCanvasCoords(e);
+            isDrawing = true;
+        }
+        
+        function drawMove(e) {
+            if (currentMode !== 'pen' || !isDrawing || !startPoint) return;
+            e.preventDefault();
+            const pos = getCanvasCoords(e);
+            redrawAllLines();
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(startPoint.x, startPoint.y);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.strokeStyle = '#2c3e66';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            // 预览箭头
+            const angle = Math.atan2(pos.y - startPoint.y, pos.x - startPoint.x);
+            const arrowX = pos.x;
+            const arrowY = pos.y;
+            const barbLen = 10;
+            const barbAngle = Math.PI / 6;
+            const angle1 = angle + Math.PI - barbAngle;
+            const angle2 = angle - Math.PI + barbAngle;
+            const p1 = { x: arrowX + barbLen * Math.cos(angle1), y: arrowY + barbLen * Math.sin(angle1) };
+            const p2 = { x: arrowX + barbLen * Math.cos(angle2), y: arrowY + barbLen * Math.sin(angle2) };
+            ctx.beginPath();
+            ctx.moveTo(arrowX, arrowY);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.fillStyle = '#2c3e66';
+            ctx.fill();
+            ctx.restore();
+        }
+        
+        function endDraw(e) {
+            if (currentMode !== 'pen' || !isDrawing || !startPoint) {
+                isDrawing = false;
+                startPoint = null;
+                redrawAllLines();
+                return;
+            }
+            e.preventDefault();
+            const pos = getCanvasCoords(e);
+            if (Math.hypot(pos.x - startPoint.x, pos.y - startPoint.y) > 5) {
+                addLine(startPoint.x, startPoint.y, pos.x, pos.y);
+            }
+            isDrawing = false;
+            startPoint = null;
+            redrawAllLines();
+        }
+        
+        function onEraserClick(e) {
+            if (currentMode !== 'eraser') return;
+            const pos = getCanvasCoords(e);
+            eraseLineAt(pos.x, pos.y);
+        }
+        
+        // ---------- 普通图形管理（含双击编辑文字）----------
+        function getDefaultProps(type) {
+            switch(type) {
+                case 'startEnd': return { width: 120, height: 56, text: '开始/结束', className: 'node-start-end' };
+                case 'process': return { width: 130, height: 60, text: '处理步骤', className: 'node-process' };
+                case 'inputOutput': return { width: 140, height: 60, text: '输入/输出', className: 'node-input-output' };
+                case 'decision': return { width: 100, height: 100, text: '判断条件', className: 'node-decision' };
+                default: return { width: 120, height: 60, text: '图形', className: '' };
+            }
+        }
+        
+        function addNormalShape(type, left, top) {
+            const def = getDefaultProps(type);
+            let w = def.width, h = def.height;
+            let x = left - w/2, y = top - h/2;
+            x = Math.max(10, x);
+            y = Math.max(10, y);
+            const newNode = {
+                id: nextId++,
+                type: type,
+                left: x, top: y,
+                width: w, height: h,
+                text: def.text
+            };
+            nodes.push(newNode);
+            renderAllNodes();
+            setSelected(newNode.id);
+        }
+        
+        function getNodeById(id) { return nodes.find(n => n.id === id); }
+        
+        function deleteNodeById(id) {
+            const idx = nodes.findIndex(n => n.id === id);
+            if (idx !== -1) {
+                nodes.splice(idx, 1);
+                if (selectedId === id) selectedId = null;
+                renderAllNodes();
+            }
+        }
+        
+        function setSelected(id) {
+            selectedId = id;
+            renderAllNodes();
+        }
+        
+        function clearSelected() {
+            if (selectedId) {
+                selectedId = null;
+                renderAllNodes();
+            }
+        }
+        
+        function editTextById(id) {
+            const node = getNodeById(id);
+            if (!node) return;
+            const newText = prompt('✏️ 编辑图形文字：', node.text);
+            if (newText !== null && newText !== undefined) {
+                node.text = newText.trim() === '' ? ' ' : newText;
+                renderAllNodes();
+                setSelected(id);
+            }
+        }
+        
+        // 创建图形DOM元素并绑定事件（关键：双击编辑）
+        function createNodeElement(node) {
+            const div = document.createElement('div');
+            div.className = `flow-node ${getDefaultProps(node.type).className}`;
+            div.style.left = node.left + 'px';
+            div.style.top = node.top + 'px';
+            div.style.width = node.width + 'px';
+            div.style.height = node.height + 'px';
+            div.setAttribute('data-id', node.id);
+            if (selectedId === node.id) div.classList.add('selected');
+            
+            const textSpan = document.createElement('span');
+            textSpan.className = 'node-text';
+            textSpan.innerText = node.text;
+            div.appendChild(textSpan);
+            if (node.type === 'inputOutput') textSpan.style.transform = 'skewX(12deg)';
+            if (node.type === 'decision') textSpan.style.transform = 'rotate(-45deg)';
+            
+            // 双击编辑文字（核心修复）
+            div.addEventListener('dblclick', (e) => {
+                e.stopPropagation();
+                if (currentMode === 'select') {
+                    editTextById(node.id);
+                } else {
+                    alert('当前为画笔/橡皮擦模式，请先点击“选择模式”再编辑文字');
+                }
+            });
+            
+            // 单击选中
+            div.addEventListener('mousedown', (e) => {
+                if (currentMode === 'select') {
+                    e.stopPropagation();
+                    setSelected(node.id);
+                }
+            });
+            
+            // 右键删除
+            div.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                if (currentMode === 'select' && confirm('删除该图形？')) {
+                    deleteNodeById(node.id);
+                }
+            });
+            
+            // 拖拽移动
+            makeDraggable(div, node.id);
+            return div;
+        }
+        
+        function makeDraggable(element, nodeId) {
+            let isDrag = false, startX, startY, startLeft, startTop;
+            const onMouseMove = (e) => {
+                if (!isDrag || currentMode !== 'select') return;
+                const dx = e.clientX - startX, dy = e.clientY - startY;
+                let newLeft = startLeft + dx, newTop = startTop + dy;
+                newLeft = Math.max(0, newLeft);
+                newTop = Math.max(0, newTop);
+                element.style.left = newLeft + 'px';
+                element.style.top = newTop + 'px';
+                const node = getNodeById(nodeId);
+                if (node) { node.left = newLeft; node.top = newTop; }
+            };
+            const onMouseUp = () => {
+                if (isDrag) {
+                    isDrag = false;
+                    document.removeEventListener('mousemove', onMouseMove);
+                    document.removeEventListener('mouseup', onMouseUp);
+                    document.body.style.userSelect = '';
+                }
+            };
+            element.addEventListener('mousedown', (e) => {
+                if (e.button !== 0 || currentMode !== 'select') return;
+                e.stopPropagation();
+                startX = e.clientX;
+                startY = e.clientY;
+                startLeft = parseFloat(element.style.left);
+                startTop = parseFloat(element.style.top);
+                isDrag = true;
+                document.body.style.userSelect = 'none';
+                document.addEventListener('mousemove', onMouseMove);
+                document.addEventListener('mouseup', onMouseUp);
+                e.preventDefault();
+            });
+        }
+        
+        function renderAllNodes() {
+            // 移除所有旧的图形节点
+            const oldNodes = canvasContainer.querySelectorAll('.flow-node');
+            oldNodes.forEach(node => node.remove());
+            // 重新创建
+            for (const node of nodes) {
+                canvasContainer.appendChild(createNodeElement(node));
+            }
+            // 确保 canvas 在最上层（但鼠标事件由 pen-canvas 的 pointer-events 控制）
+            const canvas = document.getElementById('penCanvas');
+            if (canvas && canvas.parentNode !== canvasContainer) canvasContainer.appendChild(canvas);
+        }
+        
+        // ---------- 拖拽放置（从图形库）----------
+        function initDragDrop() {
+            const dragItems = document.querySelectorAll('.drag-item[data-shape]');
+            dragItems.forEach(item => {
+                item.addEventListener('dragstart', (e) => {
+                    if (currentMode !== 'select') {
+                        e.preventDefault();
+                        return false;
+                    }
+                    e.dataTransfer.setData('text/plain', item.getAttribute('data-shape'));
+                    e.dataTransfer.effectAllowed = 'copy';
+                    const preview = document.createElement('div');
+                    preview.textContent = item.getAttribute('data-shape');
+                    e.dataTransfer.setDragImage(preview, 10, 10);
+                });
+            });
+            drawArea.addEventListener('dragover', (e) => e.preventDefault());
+            drawArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                if (currentMode !== 'select') return;
+                const shapeType = e.dataTransfer.getData('text/plain');
+                if (!shapeType) return;
+                const rect = canvasContainer.getBoundingClientRect();
+                const scrollLeft = drawArea.scrollLeft;
+                const scrollTop = drawArea.scrollTop;
+                let mouseX = e.clientX - rect.left + scrollLeft;
+                let mouseY = e.clientY - rect.top + scrollTop;
+                mouseX = Math.max(20, mouseX);
+                mouseY = Math.max(20, mouseY);
+                addNormalShape(shapeType, mouseX, mouseY);
+            });
+        }
+        
+        // ---------- 模式切换 ----------
+        function setMode(mode) {
+            currentMode = mode;
+            const selectBtn = document.getElementById('selectModeBtn');
+            const penBtn = document.getElementById('penModeBtn');
+            const eraserBtn = document.getElementById('eraserModeBtn');
+            selectBtn.classList.remove('active');
+            penBtn.classList.remove('active');
+            eraserBtn.classList.remove('active');
+            if (mode === 'select') selectBtn.classList.add('active');
+            if (mode === 'pen') penBtn.classList.add('active');
+            if (mode === 'eraser') eraserBtn.classList.add('active');
+            
+            if (mode === 'pen' || mode === 'eraser') {
+                penCanvas.classList.add('active');
+            } else {
+                penCanvas.classList.remove('active');
+            }
+            isDrawing = false;
+            startPoint = null;
+            redrawAllLines();
+        }
+        
+        // 初始化画笔事件
+        function initPenEvents() {
+            penCanvas.addEventListener('mousedown', (e) => {
+                if (currentMode === 'pen') startDraw(e);
+                else if (currentMode === 'eraser') onEraserClick(e);
+            });
+            penCanvas.addEventListener('mousemove', (e) => {
+                if (currentMode === 'pen') drawMove(e);
+            });
+            penCanvas.addEventListener('mouseup', (e) => {
+                if (currentMode === 'pen') endDraw(e);
+            });
+            window.addEventListener('mouseup', (e) => {
+                if (currentMode === 'pen' && isDrawing) {
+                    endDraw(e);
+                }
+            });
+        }
+        
+        // ---------- 清空全部 ----------
+        function clearAll() {
+            if (confirm('清空所有图形和画笔线条？')) {
+                nodes = [];
+                lines = [];
+                selectedId = null;
+                renderAllNodes();
+                redrawAllLines();
+            }
+        }
+        
+        // ---------- 保存为图片（完全离线，不使用外部库）----------
+        function saveAsImage() {
+            // 计算所有图形和线条的边界，确定画布大小
+            if (nodes.length === 0 && lines.length === 0) {
+                alert('画布为空，没有可保存的内容。');
+                return;
+            }
+            
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            // 图形边界
+            for (const node of nodes) {
+                minX = Math.min(minX, node.left);
+                minY = Math.min(minY, node.top);
+                maxX = Math.max(maxX, node.left + node.width);
+                maxY = Math.max(maxY, node.top + node.height);
+            }
+            // 线条边界
+            for (const line of lines) {
+                minX = Math.min(minX, line.x1, line.x2);
+                minY = Math.min(minY, line.y1, line.y2);
+                maxX = Math.max(maxX, line.x1, line.x2);
+                maxY = Math.max(maxY, line.y1, line.y2);
+            }
+            
+            const padding = 40;
+            const width = maxX - minX + 2 * padding;
+            const height = maxY - minY + 2 * padding;
+            const offsetX = padding - minX;
+            const offsetY = padding - minY;
+            
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(800, width);
+            canvas.height = Math.max(600, height);
+            const ctx = canvas.getContext('2d');
+            
+            // 绘制网格背景
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 0.8;
+            const step = 28;
+            for (let x = 0; x < canvas.width; x += step) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += step) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+            
+            // 绘制所有图形
+            for (const node of nodes) {
+                const x = node.left + offsetX;
+                const y = node.top + offsetY;
+                const w = node.width;
+                const h = node.height;
+                ctx.save();
+                ctx.font = '500 14px "Segoe UI", "Microsoft YaHei"';
+                ctx.fillStyle = '#1e293b';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                switch(node.type) {
+                    case 'startEnd':
+                        ctx.fillStyle = '#e0f2fe';
+                        ctx.strokeStyle = '#0369a1';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.roundRect(x, y, w, h, 40);
+                        ctx.fill();
+                        ctx.stroke();
+                        break;
+                    case 'process':
+                        ctx.fillStyle = '#fff1e6';
+                        ctx.strokeStyle = '#ea580c';
+                        ctx.lineWidth = 2;
+                        ctx.fillRect(x, y, w, h);
+                        ctx.strokeRect(x, y, w, h);
+                        break;
+                    case 'inputOutput':
+                        ctx.fillStyle = '#eef2ff';
+                        ctx.strokeStyle = '#3b82f6';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        const skew = 15;
+                        ctx.moveTo(x + skew, y);
+                        ctx.lineTo(x + w + skew, y);
+                        ctx.lineTo(x + w - skew, y + h);
+                        ctx.lineTo(x - skew, y + h);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.stroke();
+                        break;
+                    case 'decision':
+                        ctx.fillStyle = '#fce7f3';
+                        ctx.strokeStyle = '#be185d';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        const cx = x + w/2;
+                        const cy = y + h/2;
+                        ctx.moveTo(cx, y);
+                        ctx.lineTo(x + w, cy);
+                        ctx.lineTo(cx, y + h);
+                        ctx.lineTo(x, cy);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.stroke();
+                        break;
+                }
+                ctx.fillStyle = '#0f172a';
+                ctx.fillText(node.text, x + w/2, y + h/2);
+                ctx.restore();
+            }
+            
+            // 绘制所有线条（带箭头）
+            for (const line of lines) {
+                const x1 = line.x1 + offsetX;
+                const y1 = line.y1 + offsetY;
+                const x2 = line.x2 + offsetX;
+                const y2 = line.y2 + offsetY;
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.strokeStyle = '#2c3e66';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                // 箭头
+                const angle = Math.atan2(y2 - y1, x2 - x1);
+                const arrowX = x2;
+                const arrowY = y2;
+                const barbLen = 10;
+                const barbAngle = Math.PI / 6;
+                const angle1 = angle + Math.PI - barbAngle;
+                const angle2 = angle - Math.PI + barbAngle;
+                const p1 = { x: arrowX + barbLen * Math.cos(angle1), y: arrowY + barbLen * Math.sin(angle1) };
+                const p2 = { x: arrowX + barbLen * Math.cos(angle2), y: arrowY + barbLen * Math.sin(angle2) };
+                ctx.beginPath();
+                ctx.moveTo(arrowX, arrowY);
+                ctx.lineTo(p1.x, p1.y);
+                ctx.lineTo(p2.x, p2.y);
+                ctx.fillStyle = '#2c3e66';
+                ctx.fill();
+                ctx.restore();
+            }
+            
+            // 下载图片
+            const link = document.createElement('a');
+            link.download = 'flowchart.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+        
+        // 辅助：Canvas roundRect
+        if (!CanvasRenderingContext2D.prototype.roundRect) {
+            CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+                if (w < 2 * r) r = w / 2;
+                if (h < 2 * r) r = h / 2;
+                this.moveTo(x+r, y);
+                this.lineTo(x+w-r, y);
+                this.quadraticCurveTo(x+w, y, x+w, y+r);
+                this.lineTo(x+w, y+h-r);
+                this.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+                this.lineTo(x+r, y+h);
+                this.quadraticCurveTo(x, y+h, x, y+h-r);
+                this.lineTo(x, y+r);
+                this.quadraticCurveTo(x, y, x+r, y);
+                return this;
+            };
+        }
+        
+        // ---------- 键盘事件 ----------
+        function onKeyDown(e) {
+            if (e.key === 'Delete' && selectedId !== null && currentMode === 'select') {
+                deleteNodeById(selectedId);
+                clearSelected();
+                e.preventDefault();
+            }
+            if (e.key === 'Escape') clearSelected();
+        }
+        
+        // ---------- 初始化 ----------
+        function init() {
+            initDragDrop();
+            initPenEvents();
+            resizeCanvas();
+            window.addEventListener('resize', () => resizeCanvas());
+            setMode('select');
+            
+            document.getElementById('selectModeBtn').addEventListener('click', () => setMode('select'));
+            document.getElementById('penModeBtn').addEventListener('click', () => setMode('pen'));
+            document.getElementById('eraserModeBtn').addEventListener('click', () => setMode('eraser'));
+            document.getElementById('clearLinesBtn').addEventListener('click', clearAllLines);
+            document.getElementById('clearCanvasBtn').addEventListener('click', clearAll);
+            document.getElementById('saveImageBtn').addEventListener('click', saveAsImage);
+            document.getElementById('penToolTrigger').addEventListener('click', () => setMode('pen'));
+            
+            window.addEventListener('keydown', onKeyDown);
+            drawArea.addEventListener('mousedown', (e) => {
+                if (currentMode === 'select' && (e.target === drawArea || e.target === canvasContainer)) {
+                    clearSelected();
+                }
+            });
+            
+            // 示例图形
+            addNormalShape('startEnd', 150, 120);
+            addNormalShape('process', 320, 240);
+            addNormalShape('inputOutput', 550, 180);
+            addNormalShape('decision', 430, 390);
+            addLine(300, 470, 500, 470);
+            addLine(200, 300, 280, 240);
+        }
+        
+        init();
+    })();
+</script>
+</body>
+</html>
